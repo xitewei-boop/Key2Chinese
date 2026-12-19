@@ -10,6 +10,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .anomaly import analyze
 from .candidates import resolve_all
 from .normalize import analyze_text
 from .pinyin_engine import decode_text
@@ -33,6 +34,7 @@ def main() -> int:
         "normalization": [candidate.to_dict() for candidate in analyze_text(source)],
         "decoding": decoded.to_dict(),
         "hanzi": [result.to_dict() for result in resolve_all(decoded)],
+        "anomaly": analyze(source).to_dict(),
         "warning": (
             "Candidates are competing hypotheses, not decoded Chinese. The "
             "original input is not modified and no candidate should be treated "
