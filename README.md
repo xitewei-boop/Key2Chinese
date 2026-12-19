@@ -26,7 +26,18 @@
 - 所有解码结果可追溯到原始字符；
 - 核心功能配备 pytest 测试。
 
-## 当前版本：V0.4 异常编码分析
+## 当前版本：V0.5 可视化界面
+
+### V0.5 已实现（Streamlit 界面）
+
+- **左侧粘贴原始乱码**，点击「开始解码」；内置示例可一键填入；
+- **右侧解码候选**：复原文本、拼音/词支持/推测片段计数；
+- **策略切换**：五种拼音假设下拉切换，默认 `join_collapse_all`；
+- **多候选对比**：表格并列各策略的复原文本、片段数、词支持与推测数；
+- **逐段对照**：位置、类型、拼音/原文、汉字、汉字候选、两级置信度、标记与说明；
+- **标记体系**：⚠️ 无法解码、❓ 推测、✅ 词支持；
+- **异常分析面板**：区域分类、c/v/数字/符号统计与区域说明；
+- **导出**：一键下载 TXT 报告与完整 JSON；全部本地处理，不上传第三方。
 
 ### V0.2 已实现（拼音层）
 
@@ -86,10 +97,23 @@
 ### 安装（开发模式）
 
 ```bash
+# 仅核心功能与测试
 python -m pip install -e ".[dev]"
+
+# 同时安装 Streamlit 图形界面依赖
+python -m pip install -e ".[dev,gui]"
 ```
 
 > 若不想安装为包，也可以设置 `PYTHONPATH=src` 后直接运行。
+
+### 启动图形界面
+
+```bash
+python -m streamlit run src/key2chinese/app.py
+```
+
+Windows 也可双击仓库内 `scripts/launch_gui.bat`（安装时可在桌面生成对应快捷方式）。
+界面默认监听 `http://localhost:8501`，数据全程本地处理。
 
 ### 运行测试
 
@@ -140,10 +164,13 @@ src/key2chinese/
 ├── lexicon.py           # 离线词典加载
 ├── candidates.py        # V0.3 汉字候选与上下文排序
 ├── anomaly.py           # V0.4 异常编码分析
+├── view.py              # V0.5 界面视图模型（与 Streamlit 解耦）
+├── app.py               # V0.5 Streamlit 界面
 ├── data/                # 内置离线 JSON 词典（单字 / 词条）
 └── cli.py               # 命令行入口
 tests/                   # pytest 测试
 tools/                   # 维护者工具（取源、构建词典）
+scripts/                 # Windows 启动脚本
 examples/                # 示例输入
 ```
 
@@ -165,7 +192,7 @@ python tools/build_dict.py
 - [x] V0.2 拼音恢复引擎（音节识别、多假设、位置映射、不确定保留）
 - [x] V0.3 中文候选生成（离线词典、词级上下文排序、推测标注、段落级解码）
 - [x] V0.4 异常编码分析：`c/v` 序列、数字序列、特殊符号、重复规律、分区域编码差异
-- [ ] V0.5 可视化界面（Python + Streamlit，Windows 11 可运行）：原文/候选对照、策略切换、置信度、无法解码标记、复制与导出 TXT/JSON
+- [x] V0.5 可视化界面（Python + Streamlit，Windows 11 可运行）：原文/候选对照、策略切换、置信度、无法解码标记、导出 TXT/JSON
 
 ## 已知限制与遗留问题
 

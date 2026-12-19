@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "key2chinese"
-version = "0.4.0"
+version = "0.5.0"
 description = "Offline, explainable reconstruction of noisy keyboard input into Chinese text"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,9 +14,11 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+gui = ["streamlit>=1.30"]
 
 [project.scripts]
 key2chinese = "key2chinese.cli:main"
+key2chinese-gui = "key2chinese.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
