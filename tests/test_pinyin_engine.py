@@ -198,6 +198,38 @@ def test_no_syllable_token_is_an_invalid_fragment():
 
 
 # --------------------------------------------------------------------------- #
+# 8b. Bare vowel aliases and case insensitivity
+# --------------------------------------------------------------------------- #
+
+
+def test_bare_vowel_alias_is_kept_as_weak_hypothesis():
+    result = decode_text("i")
+    cand = _candidate(result, "join_collapse_all")
+    token = next(t for t in cand.tokens if t.kind == SYLLABLE)
+    assert token.text == "i"
+    assert token.syllable == "yi"
+    assert token.confidence <= 0.4
+    assert "shorthand" in token.note.lower()
+
+
+def test_alias_in_mixed_cluster_is_resolved_to_canonical_syllable():
+    result = decode_text("ki")
+    cand = _candidate(result, "join_collapse_all")
+    unknown = [t.text for t in cand.tokens if t.kind == UNKNOWN]
+    syl = [t for t in cand.tokens if t.kind == SYLLABLE]
+    assert unknown == ["k"]
+    assert len(syl) == 1
+    assert syl[0].syllable == "yi"
+
+
+def test_syllable_matching_is_case_insensitive():
+    result = decode_text("Ni Hao")
+    cand = _candidate(result, "join_collapse_all")
+    assert _syllables(cand) == ["Ni", "Hao"]
+    assert [t.syllable for t in cand.tokens if t.kind == SYLLABLE] == ["ni", "hao"]
+
+
+# --------------------------------------------------------------------------- #
 # 9. Prompt sample end-to-end
 # --------------------------------------------------------------------------- #
 

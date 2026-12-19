@@ -94,7 +94,9 @@ def _resolve_group(group: list[Token], lexicon) -> None:
         matched: tuple[int, list[str]] | None = None
         for length in (4, 3, 2):
             if i + length <= n:
-                syllables = tuple(token.text for token in group[i : i + length])
+                syllables = tuple(
+                    token.syllable or token.text for token in group[i : i + length]
+                )
                 words = lexicon.word_for(syllables)
                 if words:
                     matched = (length, words)
@@ -102,7 +104,7 @@ def _resolve_group(group: list[Token], lexicon) -> None:
 
         if matched is None:
             token = group[i]
-            candidates = lexicon.chars_for(token.text)
+            candidates = lexicon.chars_for(token.syllable or token.text)
             token.hanzi_candidates = candidates
             token.hanzi = candidates[0] if candidates else None
             token.word_supported = False

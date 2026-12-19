@@ -25,7 +25,12 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 
-from .pinyin_syllables import is_valid_syllable, MAX_SYLLABLE_LEN
+from .pinyin_syllables import (
+    canonical_syllable,
+    is_alias_syllable,
+    is_valid_syllable,
+    MAX_SYLLABLE_LEN,
+)
 from .segments import (
     CV_CHARS,
     DIGIT,
@@ -249,6 +254,35 @@ def _rank(
     )
 
 
+def _syllable_token(
+    frag: str,
+    subalign: list[list[int]],
+    confidence: float,
+    note: str,
+    alternatives: list[str] | None = None,
+) -> Token:
+    """Build a syllable token, resolving aliases to the canonical syllable."""
+    indices = [i for group in subalign for i in group]
+    alias = is_alias_syllable(frag)
+    if alias:
+        note = (
+            "Bare vowel shorthand: the leading y/w may have been dropped; "
+            "this is a weak competing hypothesis. " + note
+        )
+        confidence = min(confidence, 0.4)
+    return Token(
+        kind=SYLLABLE,
+        text=frag,
+        source_start=indices[0],
+        source_end=indices[-1] + 1,
+        source_indices=indices,
+        syllable=canonical_syllable(frag),
+        alternatives=alternatives or [],
+        confidence=confidence,
+        note=note,
+    )
+
+
 def _best_effort_tokens(
     letters: str, align: list[list[int]], contains_cv: bool
 ) -> list[Token]:
@@ -268,18 +302,7 @@ def _best_effort_tokens(
             note = "Partial segmentation: surrounding letters could not be parsed."
             if contains_cv:
                 note += " Span also contains c/v letters; see V0.4 analysis."
-            tokens.append(
-                Token(
-                    kind=SYLLABLE,
-                    text=frag,
-                    source_start=indices[0],
-                    source_end=indices[-1] + 1,
-                    source_indices=indices,
-                    syllable=frag,
-                    confidence=0.5,
-                    note=note,
-                )
-            )
+            tokens.append(_syllable_token(frag, span, 0.5, note))
             pos += hit
         else:
             tokens.append(
@@ -372,22 +395,18 @@ def _cluster_tokens(
 
     tokens: list[Token] = []
     for k, (frag, _start, _end, subalign) in enumerate(best):
-        indices = [i for group in subalign for i in group]
+        note = (
+            "Competing segmentations exist; see alternatives."
+            if ambiguous
+            else "Unique legal segmentation."
+        )
         tokens.append(
-            Token(
-                kind=SYLLABLE,
-                text=frag,
-                source_start=indices[0],
-                source_end=indices[-1] + 1,
-                source_indices=indices,
-                syllable=frag,
-                alternatives=alternatives if k == 0 else [],
-                confidence=0.65 if ambiguous else 0.9,
-                note=(
-                    "Competing segmentations exist; see alternatives."
-                    if ambiguous
-                    else "Unique legal segmentation."
-                ),
+            _syllable_token(
+                frag,
+                subalign,
+                0.65 if ambiguous else 0.9,
+                note,
+                alternatives if k == 0 else [],
             )
         )
     return tokens + _space_tokens(spaces, joined)

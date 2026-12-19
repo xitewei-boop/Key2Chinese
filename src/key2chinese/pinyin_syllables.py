@@ -50,15 +50,45 @@ SYLLABLES: frozenset[str] = frozenset(
     token for token in _SYLLABLES_RAW.split() if token
 )
 
+"""
+Tolerated keyboard-shorthand aliases.
+
+Contamination may drop the leading ``y``/``w`` of a standalone vowel (``yi``
+typed as ``i``, ``wu`` typed as ``u``). These are weak competing hypotheses,
+not canonical spellings; the engine keeps the original fragment and records
+the canonical syllable separately. ``v`` is deliberately excluded: it is
+ambiguous between ``ü`` and a separate c/v code layer.
+"""
+SYLLABLE_ALIASES: dict[str, str] = {
+    "i": "yi",
+    "u": "wu",
+}
+
 """Longest legal syllable length (e.g. ``zhuang`` = 6)."""
 MAX_SYLLABLE_LEN: int = max(len(s) for s in SYLLABLES)
 
 
+def is_alias_syllable(fragment: str) -> bool:
+    """True when ``fragment`` is a tolerated bare-vowel shorthand."""
+    return fragment.lower() in SYLLABLE_ALIASES
+
+
+def canonical_syllable(fragment: str) -> str:
+    """Resolve an alias to its canonical syllable; otherwise lowercased input."""
+    lowered = fragment.lower()
+    return SYLLABLE_ALIASES.get(lowered, lowered)
+
+
 def is_valid_syllable(fragment: str) -> bool:
-    """Return True when ``fragment`` is a legal ASCII pinyin syllable."""
-    return fragment in SYLLABLES
+    """Return True when ``fragment`` is a legal ASCII pinyin syllable.
+
+    Matching is case-insensitive; the original casing is preserved by the
+    engine for traceability.
+    """
+    lowered = fragment.lower()
+    return lowered in SYLLABLES or lowered in SYLLABLE_ALIASES
 
 
 def syllable_count() -> int:
-    """Number of syllables in the built-in table."""
+    """Number of canonical syllables in the built-in table."""
     return len(SYLLABLES)

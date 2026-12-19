@@ -76,6 +76,31 @@ def test_clean_letters_have_no_repeated_runs():
 
 
 # --------------------------------------------------------------------------- #
+# Stray letter profile
+# --------------------------------------------------------------------------- #
+
+
+def test_stray_letter_profile_excludes_cv_and_counts_frequency():
+    report = analyze("ni hao vv c x")
+    profile = report.letter_profile
+    assert profile.stray_char_count == 6  # n i h a o x
+    assert profile.cv_char_count == 3  # v v c
+    assert profile.frequency["x"] == 1
+    assert profile.frequency["n"] == 1
+    assert "v" not in profile.frequency
+    assert "c" not in profile.frequency
+    assert report.summary["stray_letter_count"] == 6
+    assert report.summary["stray_letter_types"] == len(profile.frequency)
+
+
+def test_letter_profile_is_sorted_by_frequency_desc():
+    report = analyze("bb a ccc dd")
+    frequency = report.letter_profile.frequency
+    assert list(frequency.items())[0] == ("b", 2)
+    assert "c" not in frequency  # c/v family excluded
+
+
+# --------------------------------------------------------------------------- #
 # Region classification
 # --------------------------------------------------------------------------- #
 

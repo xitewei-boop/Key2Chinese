@@ -58,6 +58,15 @@ def test_word_alternatives_are_kept_per_position():
     assert {"题", "体", "蹄"} <= set(by_text["ti"].hanzi_candidates)
 
 
+def test_bare_vowel_alias_resolves_against_canonical_lexicon():
+    result = _result("i")
+    token = _syllables(result)[0]
+    assert token.syllable == "yi"
+    assert token.hanzi_candidates
+    assert token.speculative is True
+    assert token.word_supported is False
+
+
 def test_isolated_guess_is_flagged_speculative():
     result = _result("hui zou")
     for token in _syllables(result):

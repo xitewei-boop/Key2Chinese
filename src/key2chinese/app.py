@@ -118,9 +118,21 @@ def main() -> None:
             f"异质：{'是' if summary['heterogeneous'] else '否'}　"
             f"主导类型：{summary['dominant_kind']}　"
             f"c/v 字符：{summary['cv_char_count']}　"
+            f"零散字母：{summary['stray_letter_count']}　"
             f"数字字符：{summary['digit_char_count']}　"
             f"符号字符：{summary['symbol_char_count']}"
         )
+        profile = anomaly.get("letter_profile") or {}
+        if profile.get("frequency"):
+            st.caption("零散字母频次（非 c/v，按出现次数排序）")
+            st.dataframe(
+                [
+                    {"字母": ch, "次数": count}
+                    for ch, count in profile["frequency"].items()
+                ],
+                width="stretch",
+                hide_index=True,
+            )
         st.dataframe(
             [
                 {"类型": region["kind"], "内容": region["text"], "说明": region["note"]}

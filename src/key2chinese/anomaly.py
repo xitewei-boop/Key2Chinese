@@ -88,6 +88,16 @@ class RepetitionStats:
 
 
 @dataclass
+class LetterProfile:
+    """Frequency profile of stray letters that are not c/v code characters."""
+
+    total_letter_chars: int
+    cv_char_count: int
+    stray_char_count: int
+    frequency: dict[str, int]
+
+
+@dataclass
 class Region:
     kind: str
     start: int
@@ -105,6 +115,7 @@ class AnomalyReport:
     digit_runs: list[DigitRun]
     symbol_runs: list[SymbolRun]
     repetition: RepetitionStats
+    letter_profile: LetterProfile
     regions: list[Region]
     summary: dict
 
@@ -166,6 +177,9 @@ def analyze(text: str) -> AnomalyReport:
     letter_char_count = 0
     letter_buf: list[tuple[str, int]] = []
     digit_buf: list[RawSegment] = []
+    stray_freq: dict[str, int] = {}
+    stray_count = 0
+    cv_char_count = 0
 
     def flush_letters() -> None:
         nonlocal letter_char_count
@@ -214,6 +228,13 @@ def analyze(text: str) -> AnomalyReport:
         if seg.kind == LETTER:
             flush_digits()
             letter_buf.extend(zip(seg.text, seg.indices))
+            for ch in seg.text:
+                if ch in CV_CHARS:
+                    cv_char_count += 1
+                else:
+                    stray_count += 1
+                    key = ch.lower()
+                    stray_freq[key] = stray_freq.get(key, 0) + 1
         elif seg.kind == DIGIT:
             flush_letters()
             digit_buf.append(seg)
@@ -287,6 +308,16 @@ def analyze(text: str) -> AnomalyReport:
         ),
     )
 
+    ordered_freq = dict(
+        sorted(stray_freq.items(), key=lambda kv: (-kv[1], kv[0]))
+    )
+    letter_profile = LetterProfile(
+        total_letter_chars=letter_char_count,
+        cv_char_count=cv_char_count,
+        stray_char_count=stray_count,
+        frequency=ordered_freq,
+    )
+
     region_kinds = [region.kind for region in regions]
     kind_counts: dict[str, int] = {}
     for kind in region_kinds:
@@ -305,6 +336,8 @@ def analyze(text: str) -> AnomalyReport:
         "dominant_kind": max(char_counts, key=char_counts.get) if char_counts else None,
         "cv_run_count": len(cv_runs),
         "cv_char_count": sum(run.length for run in cv_runs),
+        "stray_letter_count": stray_count,
+        "stray_letter_types": len(stray_freq),
         "digit_char_count": sum(run.length for run in digit_runs),
         "symbol_char_count": sum(run.length for run in symbol_runs),
     }
@@ -316,6 +349,7 @@ def analyze(text: str) -> AnomalyReport:
         digit_runs=digit_runs,
         symbol_runs=symbol_runs,
         repetition=repetition,
+        letter_profile=letter_profile,
         regions=regions,
         summary=summary,
     )

@@ -97,9 +97,16 @@ def to_txt(view: dict, hypothesis: str | None = None) -> str:
         lines.append("")
     anomaly = view["anomaly"]
     lines.append("【异常分析】")
-    lines.append(f"区域数：{anomaly['summary']['region_count']}　"
-                 f"是否异质：{anomaly['summary']['heterogeneous']}　"
-                 f"主导类型：{anomaly['summary']['dominant_kind']}")
+    lines.append(
+        f"区域数：{anomaly['summary']['region_count']}　"
+        f"是否异质：{anomaly['summary']['heterogeneous']}　"
+        f"主导类型：{anomaly['summary']['dominant_kind']}　"
+        f"零散字母：{anomaly['summary'].get('stray_letter_count', 0)}"
+    )
+    profile = anomaly.get("letter_profile") or {}
+    if profile.get("frequency"):
+        top = "、".join(f"{ch}×{count}" for ch, count in list(profile["frequency"].items())[:15])
+        lines.append(f"零散字母频次：{top}")
     for region in anomaly["regions"]:
         lines.append(f"- [{region['kind']}] {region['text']}")
     return "\n".join(lines) + "\n"
