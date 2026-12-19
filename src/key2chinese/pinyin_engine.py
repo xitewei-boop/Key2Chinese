@@ -95,6 +95,12 @@ class Token:
     alternatives: list[str] = field(default_factory=list)
     confidence: float | None = None
     note: str = ""
+    # V0.3 hanzi candidate fields (populated by the candidate resolver).
+    hanzi_candidates: list[str] = field(default_factory=list)
+    hanzi: str | None = None
+    word_supported: bool = False
+    speculative: bool = False
+    hanzi_confidence: float | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)

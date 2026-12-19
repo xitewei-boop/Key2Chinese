@@ -1,7 +1,7 @@
 # Key2Chinese（中文输入解码器）
 
 从受到**未知规则污染**的中文输入流中，尽可能恢复原始文本。本项目不是普通的"拼音转汉字"工具：
-它研究的是在污染规则未知的前提下，如何依靠**拼音合法性、字符重复模式、空格规律和上下文**
+它研究的是在污染规则未知的前提下，如何依靠**拼音合法性、字符重复模式、空格规律、词典与上下文**
 保留多种竞争性解码假设，而不是过早确定唯一规则。
 
 > 核心原则：不擅自删除原始字符，不把句子"润色"通顺，所有结果都能回溯到原始字符位置。
@@ -26,9 +26,9 @@
 - 所有解码结果可追溯到原始字符；
 - 核心功能配备 pytest 测试。
 
-## 当前版本：V0.2 拼音恢复引擎
+## 当前版本：V0.3 中文候选生成
 
-### 已实现
+### V0.2 已实现（拼音层）
 
 - **内置汉语拼音音节表**（不带声调，离线、无第三方词典依赖）；
 - **结构分段**：字母 / 数字 / 标点 / 空白 / 汉字 / 未知字符，逐段保留原始下标；
@@ -36,10 +36,19 @@
 - **多种空格假设**：保留空格作为边界，或把插入字母之间的空格并入字母流（换行视为硬边界）；
 - **多切分方案**：对同一字母流枚举全部合法拼音切分，保留竞争性切分作为 `alternatives`；
 - **位置映射**：每个 Token 记录 `source_start` / `source_end` / `source_indices`；
-- **不确定片段保留**：无法识别的字符标记为 `unknown`，纯 `c/v` 序列标记为 `opaque`，均不删除；
-- **CLI**：读取本地 UTF-8 文本，输出含归一化视图与解码候选的 JSON。
+- **不确定片段保留**：无法识别的字符标记为 `unknown`，纯 `c/v` 序列标记为 `opaque`，均不删除。
 
-### 候选假设说明
+### V0.3 已实现（汉字层）
+
+- **离线单字候选**：每个音节给出按常用度排序的汉字候选列表；
+- **词级上下文匹配**：2–4 音节连续片段匹配离线词典，词内汉字被标记为 `word_supported`；
+- **竞争性保留**：词内每个位置保留备选汉字（`hanzi_candidates`），不只给唯一结果；
+- **推测标注**：无词典支持的孤立猜测标记 `speculative=True`，与词支持结果明确区分；
+- **段落级解码**：在整段输入上连续切分与匹配，换行和结构字符作为边界；
+- **置信度**：词支持 0.75（双字词）/ 0.70（更长词），孤立猜测 0.35，无法识别 0.0；
+- **结构内容原样保留**：数字、标点、不透明 `c/v` 序列、未知字符不参与汉字生成。
+
+### 候选假设矩阵（拼音层）
 
 | 候选名 | 空格处理 | 重复字母处理 |
 | --- | --- | --- |
@@ -49,15 +58,15 @@
 | `join_collapse_all` | 并入插入空格 | 全部折叠 |
 | `join_collapse_keep_cv` | 并入插入空格 | 折叠，保留 `c/C/v/V` |
 
-### 置信度（V0.2 启发式）
+### 数据来源与版权
 
-- `0.9`：该片段存在唯一合法切分；
-- `0.65`：存在竞争性切分；
-- `0.5`：部分切分，片段内仍有无法识别内容；
-- `0.0`：未知 / 不透明序列；
-- `null`：数字、标点、空白等结构片段，不参与拼音置信度。
+运行时只读取仓库内置的 JSON 数据，不联网。数据由维护者工具从以下公开源构建：
 
-> 置信度只是启发式提示，不代表解码正确；汉字候选生成与上下文排序属于 V0.3。
+- 单字读音：[mozillazg/pinyin-data](https://github.com/mozillazg/pinyin-data)（Unihan 数据）；
+- 词条：[CC-CEDICT](https://www.mdbg.net/chinese/export/cedict.html)（CC-BY-SA 3.0），
+  经 [edvardsr/cc-cedict](https://github.com/edvardsr/cc-cedict) 镜像获取。
+
+如需重新构建数据，见下文"维护者工具"。
 
 ## 安装与运行
 
@@ -91,19 +100,22 @@ JSON 报告结构：
 
 - `original`：原始输入（未修改）；
 - `normalization`：V0.1 归一化候选视图；
-- `decoding.candidates`：各假设下的 Token 列表，每个 Token 带位置映射、备选切分与置信度；
-- `warning`：候选仅为假设，不等于已解码中文。
+- `decoding`：V0.2 各假设下的拼音 Token，带位置映射、备选切分与置信度；
+- `hanzi`：V0.3 各假设下的汉字候选结果，含 `best_text`、`speculative_count`、词支持标记与逐字候选。
 
 ### 作为库调用
 
 ```python
-from key2chinese import decode_text
+from key2chinese import reconstruct
 
-result = decode_text("d d i y i g e e")
-for candidate in result.candidates:
-    print(candidate.name, candidate.score)
-    for token in candidate.tokens:
-        print(token.kind, token.text, token.source_indices, token.alternatives)
+output = reconstruct("d d i y i g e e")
+for result in output["results"]:
+    print(result["source_hypothesis"], result["best_text"])
+    for token in result["tokens"]:
+        if token["kind"] == "syllable":
+            print(token["text"], "->", token["hanzi"],
+                  token["hanzi_candidates"],
+                  "speculative=", token["speculative"])
 ```
 
 ## 目录结构
@@ -115,23 +127,39 @@ src/key2chinese/
 ├── segments.py          # 结构分段与字符分类
 ├── pinyin_syllables.py  # 离线拼音音节表
 ├── pinyin_engine.py     # V0.2 拼音恢复引擎
+├── lexicon.py           # 离线词典加载
+├── candidates.py        # V0.3 汉字候选与上下文排序
+├── data/                # 内置离线 JSON 词典（单字 / 词条）
 └── cli.py               # 命令行入口
 tests/                   # pytest 测试
+tools/                   # 维护者工具（取源、构建词典）
 examples/                # 示例输入
 ```
+
+## 维护者工具
+
+```bash
+# 1. 下载上游源文件到 tools/_source/（需要网络与代理）
+python tools/fetch_sources.py
+
+# 2. 重新生成 src/key2chinese/data/*.json
+python tools/build_dict.py
+```
+
+运行时代码不会下载任何内容；`tools/_source/` 已被 gitignore。
 
 ## 路线图
 
 - [x] V0.1 证据保留的归一化候选
 - [x] V0.2 拼音恢复引擎（音节识别、多假设、位置映射、不确定保留）
-- [ ] V0.3 中文候选生成：离线词库 / 语言模型、上下文排序、段落级解码、推测标注
+- [x] V0.3 中文候选生成（离线词典、词级上下文排序、推测标注、段落级解码）
 - [ ] V0.4 异常编码分析：`c/v` 序列、数字序列、特殊符号、重复规律、分区域编码差异
 - [ ] V0.5 可视化界面（Python + Streamlit，Windows 11 可运行）：原文/候选对照、策略切换、置信度、无法解码标记、复制与导出 TXT/JSON
 
 ## 已知限制与遗留问题
 
-1. 音节表只判断"合法形状"，不含音节频率；排序目前优先长音节，未结合词频。
-2. `v` 同时承担 `ü`（如 `lv`）与不透明序列两种可能，引擎暂不区分，留待 V0.4 统计分析。
-3. 尚未生成汉字候选，Token 仍停留在拼音层。
-4. 异常区段（纯 `c/v`、数字串）只做标记，尚未研究其编码规律。
-5. 未做段落级上下文建模。
+1. 词典按"最长词优先"匹配，罕见词可能抢占常见搭配；尚未做语料级词频与上下文语言模型排序。
+2. 单字常用度排序来自通用规范字表，不区分词内搭配；同音字仍需上下文消歧。
+3. `v` 同时承担 `ü`（如 `lv`）与不透明序列两种可能，暂不区分，留待 V0.4 统计分析。
+4. 异常区段（纯 `c/v`、数字串）目前只做标记，编码规律尚未研究。
+5. 未接入段落级语言模型；长句连贯性仍依赖词典匹配。

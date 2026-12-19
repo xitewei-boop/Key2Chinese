@@ -10,6 +10,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .candidates import resolve_all
 from .normalize import analyze_text
 from .pinyin_engine import decode_text
 
@@ -31,10 +32,11 @@ def main() -> int:
         "original_length": len(source),
         "normalization": [candidate.to_dict() for candidate in analyze_text(source)],
         "decoding": decoded.to_dict(),
+        "hanzi": [result.to_dict() for result in resolve_all(decoded)],
         "warning": (
             "Candidates are competing hypotheses, not decoded Chinese. The "
             "original input is not modified and no candidate should be treated "
-            "as ground truth. Hanzi generation is planned for V0.3."
+            "as ground truth. Speculative hanzi are marked explicitly."
         ),
     }
     rendered = json.dumps(payload, ensure_ascii=False, indent=2)

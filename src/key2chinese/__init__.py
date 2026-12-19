@@ -1,5 +1,7 @@
 """Evidence-preserving recovery of contaminated Chinese keyboard input."""
 
+from .candidates import HanziResult, reconstruct, resolve_all
+from .lexicon import Lexicon, load_lexicon
 from .normalize import Candidate, analyze_text
 from .pinyin_engine import DecodeCandidate, DecodedText, Token, decode_text
 
@@ -10,6 +12,11 @@ __all__ = [
     "DecodedText",
     "Token",
     "decode_text",
+    "HanziResult",
+    "reconstruct",
+    "resolve_all",
+    "Lexicon",
+    "load_lexicon",
 ]
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
